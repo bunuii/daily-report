@@ -1356,8 +1356,7 @@ button {
 
         // 4. SAU CÙNG: Tải ngầm gói Tài chính cho nút bấm "Thu Chi & Sơ Đồ"
         requestAnimationFrame(function() {
-          if (typeof preloadFinanceInBackground === 'function') {
-            preloadFinanceInBackground();
+          window.__preloadFinanceInBackground(); {
           }
         });
       })
