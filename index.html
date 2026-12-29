@@ -5202,14 +5202,11 @@ function applyCompletionVisibility(install) {
         requestAnimationFrame(step2_EnableControls);
       }
 
-      // BƯỚC 2: Đảm bảo khung OT mở & nút bấm sẵn sàng, sau đó gọi Bước 3
+            // BƯỚC 2: Đảm bảo khung OT mở & nút bấm sẵn sàng
       function step2_EnableControls() {
         var ot = document.getElementById('otSection');
         if (ot) ot.classList.remove('hidden');
-        requestAnimationFrame(step3_LoadOTAtBottom);
       }
-
-      
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', step1_InstantRender);
