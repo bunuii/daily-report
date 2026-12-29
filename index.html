@@ -4712,9 +4712,14 @@ function applyCompletionVisibility(install) {
     }
     window.__ensureFinanceLibs = ensureFinanceLibs;
 
-    var __finPreload = null, __finPreloadPromise = null;
+        var __finPreload = null, __finPreloadPromise = null;
+    try {
+      var _cachedFin = localStorage.getItem('GH_FIN_PRELOAD');
+      if (_cachedFin) { __finPreload = JSON.parse(_cachedFin); window.__FIN_PRELOAD__ = __finPreload; }
+    } catch (e) {}
+
     function preloadFinanceInBackground() {
-      if (__finPreload || __finPreloadPromise) return __finPreloadPromise || Promise.resolve(__finPreload);
+      if (__finPreloadPromise) return __finPreloadPromise;
       var month = new Date().getMonth() + 1;
       __finPreloadPromise = new Promise(function(resolve) {
         ensureFinanceLibs().then(function() {
@@ -4723,6 +4728,7 @@ function applyCompletionVisibility(install) {
               .withSuccessHandler(function(data) {
                 __finPreload = data;
                 window.__FIN_PRELOAD__ = data;
+                try { localStorage.setItem('GH_FIN_PRELOAD', JSON.stringify(data)); } catch (e) {}
                 resolve(data);
               })
               .withFailureHandler(function() { resolve(null); })
@@ -4732,6 +4738,7 @@ function applyCompletionVisibility(install) {
       });
       return __finPreloadPromise;
     }
+
     window.__preloadFinanceInBackground = preloadFinanceInBackground;
 
     function ensureLinesMatchTotal() {
@@ -5128,6 +5135,10 @@ function applyCompletionVisibility(install) {
         }, 0);
       }
     });
+            if (typeof window.renderOTPreview === 'function' && !window.__PATCHED_OT_SCROLL__) {
+      window.__PATCHED_OT_SCROLL__ = true;
+      window.renderOTPreview = preserveScroll(window.renderOTPreview);
+    }
 
         window.loadOverviewStats = function() {
       var ids = ['ovTotalReports','ovMonthReports','ovTotalOT','ovTotalClients'];
@@ -5198,28 +5209,7 @@ function applyCompletionVisibility(install) {
         requestAnimationFrame(step3_LoadOTAtBottom);
       }
 
-      // BƯỚC 3: Tải OT ở cuối trang — xong hẳn mới chạy Bước 4
-            function step3_LoadOTAtBottom() {
-        if (window.__OT_PRELOADED__) return;
-        var mVal = document.getElementById('otMonthPicker')?.value;
-        var half = document.getElementById('otHalfSelect')?.value;
-        if (!mVal) return;
-        var p = mVal.split('-');
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (res && typeof otState !== 'undefined') {
-              otState = res;
-              if (typeof renderOTPreview === 'function') renderOTPreview();
-            }
-          })
-          .getOTPreviewData(Number(p[0]), Number(p[1]), half, false);
-      }
-
-
-      // BƯỚC 4: Nạp ngầm Tài chính & Biểu đồ sau cùng
-      function step4_PreloadFinance() {
-        preloadFinanceInBackground();
-      }
+      
 
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', step1_InstantRender);
