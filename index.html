@@ -1358,10 +1358,6 @@ button {
         }
         window.scrollTo(0, 0);
 
-        // Điền 4 ô Tổng Quan giống hệt bên Google Apps Script
-        if (typeof loadOverviewStats === 'function') {
-          loadOverviewStats();
-        }
         if (bundle.NEEDS_SETUP) {
           var modal = document.getElementById('newUserSetupModal');
           if (modal) modal.style.display = 'flex';
