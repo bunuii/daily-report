@@ -5229,6 +5229,16 @@ function applyCompletionVisibility(install) {
           }
         }, 1200);
       }
+      // Tự động gọi lấy dữ liệu tổng quan & phiên làm việc nếu lúc mở trang chưa có sẵn
+      if (!window.__BOOT_OVERVIEW__ && typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (res && res.app && typeof hydrateUIState === 'function') {
+              hydrateUIState(res.app, res.workingModes || []);
+            }
+          })
+          .getAllInitialData();
+      }
 
 
   (function addTabSlideAnimation() {
@@ -5256,8 +5266,8 @@ function applyCompletionVisibility(install) {
   };
 })();
 })();
+})();
 </script>
-
 
 </body>
 </html>
