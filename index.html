@@ -1261,15 +1261,127 @@ button {
 </div>
 
 
-<script>
-    
-    if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
-    window.scrollTo(0, 0);
 
-  window.__NEEDS_SETUP__ = <?!= NEEDS_SETUP ?>;
-  window.__FAST_SESSION__ = <?!= FAST_SESSION ?>;
-  window.__BOOT_OVERVIEW__ = <?!= BOOT_OVERVIEW ?>;
-   window.__BOOT_CLIENTS__ = <?!= BOOT_CLIENTS || '[]' ?>;
+<script>
+  window.__GAS_API_URL__ = "https://script.google.com/macros/s/AKfycbzaZdqhrNDkcVdh8GN2ICBLGpYeq831zLFmt9HjKKzCarJAkfDFmefvEog1SqLkV2Hg/exec";
+  window.__NEEDS_SETUP__ = false;
+  window.__FAST_SESSION__ = JSON.parse(localStorage.getItem('GH_FAST_SESSION') || 'null');
+  window.__BOOT_OVERVIEW__ = JSON.parse(localStorage.getItem('GH_BOOT_OVERVIEW') || 'null');
+  window.__BOOT_CLIENTS__ = JSON.parse(localStorage.getItem('GH_BOOT_CLIENTS') || '[]');
+
+  // Cầu nối giả lập google.script.run gọi thẳng tới Apps Script doPost()
+  (function() {
+    function createRunner(onSuccess, onFailure) {
+      return new Proxy({}, {
+        get: function(_, prop) {
+          if (prop === 'withSuccessHandler') {
+            return function(fn) { return createRunner(fn, onFailure); };
+          }
+          if (prop === 'withFailureHandler') {
+            return function(fn) { return createRunner(onSuccess, fn); };
+          }
+          return function() {
+            const args = Array.prototype.slice.call(arguments);
+            const dbId = localStorage.getItem('GH_TENANT_DB_ID') || '';
+            fetch(window.__GAS_API_URL__, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ fn: String(prop), args: args, dbId: dbId })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+              if (res && res.ok) {
+                if (typeof onSuccess === 'function') onSuccess(res.data);
+              } else {
+                var err = new Error((res && res.error) || 'Lỗi API server');
+                if (typeof onFailure === 'function') onFailure(err);
+              }
+            })
+            .catch(function(err) {
+              if (typeof onFailure === 'function') onFailure(err);
+            });
+          };
+        }
+      });
+    }
+    window.google = window.google || {};
+    window.google.script = { run: createRunner(null, null) };
+  })();
+
+  // Đồng bộ ngầm dữ liệu mới nhất từ Apps Script ngay sau khi mở giao diện GitHub
+  window.addEventListener('DOMContentLoaded', function() {
+    if (!window.__GAS_API_URL__ || window.__GAS_API_URL__.indexOf('http') !== 0) return;
+    google.script.run
+                  .withSuccessHandler(function(bundle) {
+        if (!bundle) return;
+        if (bundle.DB_ID) localStorage.setItem('GH_TENANT_DB_ID', bundle.DB_ID);
+
+        // 1. TRÊN CÙNG: Đổ khung Tổng quan trước tiên
+        if (bundle.BOOT_OVERVIEW) {
+          localStorage.setItem('GH_BOOT_OVERVIEW', JSON.stringify(bundle.BOOT_OVERVIEW));
+          window.__BOOT_OVERVIEW__ = bundle.BOOT_OVERVIEW;
+          var st = bundle.BOOT_OVERVIEW;
+          var map = { ovTotalReports: st.totalReports, ovMonthReports: st.thisMonthReports, ovTotalOT: st.totalOT, ovTotalClients: st.totalClients };
+          Object.keys(map).forEach(function(id) { var el = document.getElementById(id); if (el) el.textContent = map[id]; });
+          var elTop = document.getElementById('ovTopClients');
+          if (elTop && Array.isArray(st.topClients) && st.topClients.length > 0) {
+            elTop.innerHTML = '🏆 Top khách: ' + st.topClients.map(function(c) { return '<b>' + String(c.name).replace(/</g, '&lt;') + '</b> ×' + c.count; }).join(' • ');
+          }
+        }
+
+        // 2. Ở GIỮA: Đổ danh sách khách hàng & trạng thái làm việc
+        if (bundle.BOOT_CLIENTS) {
+          localStorage.setItem('GH_BOOT_CLIENTS', JSON.stringify(bundle.BOOT_CLIENTS));
+          window.__BOOT_CLIENTS__ = bundle.BOOT_CLIENTS;
+          if (typeof window.renderClientSuggestions === 'function') {
+            window.renderClientSuggestions(bundle.BOOT_CLIENTS, '');
+          }
+        }
+                if (bundle.FAST_SESSION) {
+          localStorage.setItem('GH_FAST_SESSION', JSON.stringify(bundle.FAST_SESSION));
+          window.__FAST_SESSION__ = bundle.FAST_SESSION;
+          if (typeof hydrateUIState === 'function') {
+            hydrateUIState(bundle.FAST_SESSION, bundle.FAST_SESSION.workingModes || []);
+          }
+        }
+
+        // 3. DƯỚI CÙNG: Đổ bảng OT Report và mở khung kết quả ngay
+        if (bundle.OT_DATA && typeof otState !== 'undefined') {
+          window.__OT_PRELOADED__ = true;
+          otState = bundle.OT_DATA;
+          if (typeof renderOTPreview === 'function') renderOTPreview();
+          var otBox = document.getElementById('otResultBox');
+          if (otBox) otBox.classList.remove('hidden');
+        }
+        if (typeof fetchOTSchedule === 'function') {
+          fetchOTSchedule(true, false);
+        }
+        window.scrollTo(0, 0);
+
+        // Điền 4 ô Tổng Quan giống hệt bên Google Apps Script
+        if (typeof loadOverviewStats === 'function') {
+          loadOverviewStats();
+        }
+        if (bundle.NEEDS_SETUP) {
+          var modal = document.getElementById('newUserSetupModal');
+          if (modal) modal.style.display = 'flex';
+        }
+
+        // 4. SAU CÙNG: Tải ngầm gói Tài chính cho nút bấm "Thu Chi & Sơ Đồ"
+        requestAnimationFrame(function() {
+          if (typeof window.__preloadFinanceInBackground === 'function') {
+            window.__preloadFinanceInBackground();
+          }
+        });
+      })
+
+      .getWorkAndOTBundle(
+        new Date().getFullYear(),
+        new Date().getMonth() + 1,
+        new Date().getDate() <= 15 ? '1' : '2'
+      );
+
+});
 </script>
 
       
@@ -5169,6 +5281,9 @@ function applyCompletionVisibility(install) {
 </script>
 
       <script>
+            if ('scrollRestoration' in history) { history.scrollRestoration = 'manual'; }
+    window.scrollTo(0, 0);
+
     window.addEventListener('load', function() {
       // Nếu đang chạy trên GitHub Pages thì bridgeScript tự xử lý, không gọi trùng
       if (window.__IS_GITHUB_BRIDGE__) return;
