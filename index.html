@@ -1337,9 +1337,12 @@ button {
             window.renderClientSuggestions(bundle.BOOT_CLIENTS, '');
           }
         }
-        if (bundle.FAST_SESSION) {
+                if (bundle.FAST_SESSION) {
           localStorage.setItem('GH_FAST_SESSION', JSON.stringify(bundle.FAST_SESSION));
           window.__FAST_SESSION__ = bundle.FAST_SESSION;
+          if (typeof hydrateUIState === 'function') {
+            hydrateUIState(bundle.FAST_SESSION, bundle.FAST_SESSION.workingModes || []);
+          }
         }
 
         // 3. DƯỚI CÙNG: Đổ bảng OT Report
@@ -1356,15 +1359,17 @@ button {
 
         // 4. SAU CÙNG: Tải ngầm gói Tài chính cho nút bấm "Thu Chi & Sơ Đồ"
         requestAnimationFrame(function() {
-          window.__preloadFinanceInBackground(); {
+          if (typeof window.__preloadFinanceInBackground === 'function') {
+            window.__preloadFinanceInBackground();
           }
         });
       })
       .getWorkAndOTBundle(
         new Date().getFullYear(),
         new Date().getMonth() + 1,
-        new Date().getDate() <= 15 ? 'FIRST_HALF' : 'SECOND_HALF'
+        new Date().getDate() <= 15 ? '1' : '2'
       );
+
 });
 </script>
 
@@ -2438,6 +2443,7 @@ window.submitAll = function(includeInstall) {
             hydrateUIState(freshRes.app, freshRes.workingModes);
           }
         })
+        .getAllInitialData();
     })
     .withFailureHandler(err => {
       setButtonsDisabled(false);
@@ -2493,6 +2499,7 @@ window.handleNextLine = function() {
             }
           })
           .withFailureHandler(err2 => console.error('Lỗi reload sau khi thêm Line:', err2))
+          .getAllInitialData();
       })
       .withFailureHandler(err => {
         haptic('error');
