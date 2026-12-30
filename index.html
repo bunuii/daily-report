@@ -2873,6 +2873,9 @@ window.fetchOTSchedule = function(silent, force) {
         renderOTPreview();
         document.getElementById('otResultBox').classList.remove('hidden');
       }
+      if (typeof window.__preloadFinanceInBackground === 'function') {
+        window.__preloadFinanceInBackground();
+      }
     })
     .withFailureHandler(err => {
       if (!silent) {
@@ -5209,18 +5212,24 @@ function applyCompletionVisibility(install) {
         requestAnimationFrame(step2_EnableControls);
       }
 
-            // BƯỚC 2: Đảm bảo khung OT mở & nút bấm sẵn sàng
+            // BƯỚC 2: Tự động tải dữ liệu OT, sau khi OT xong thì tải ngầm Thu Chi
       function step2_EnableControls() {
         var ot = document.getElementById('otSection');
         if (ot) ot.classList.remove('hidden');
+
+        // 1. Tự động quét & hiển thị dữ liệu OT nếu chưa được nạp sẵn
+        if (!window.__OT_PRELOADED__ && typeof window.fetchOTSchedule === 'function') {
+          window.fetchOTSchedule(true, false);
+        }
+
+        // 2. Đợi 1.2 giây sau khi kích hoạt OT rồi tự động tải ngầm dữ liệu Thu Chi
+        setTimeout(function() {
+          if (typeof window.__preloadFinanceInBackground === 'function') {
+            window.__preloadFinanceInBackground();
+          }
+        }, 1200);
       }
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', step1_InstantRender);
-      } else {
-        step1_InstantRender();
-      }
-    })();
 
   (function addTabSlideAnimation() {
   if (window.__TAB_SLIDE_PATCHED__) return;
