@@ -5269,22 +5269,54 @@ function applyCompletionVisibility(install) {
 })();
 </script>
 
-    <script>
+      <script>
     window.addEventListener('load', function() {
-      setTimeout(function() {
-        if (typeof google !== 'undefined' && google.script && google.script.run) {
-          google.script.run
-            .withSuccessHandler(function(res) {
-              if (res && res.app && typeof hydrateUIState === 'function') {
-                hydrateUIState(res.app, res.workingModes || []);
+      // Nếu đang chạy trên GitHub Pages thì bridgeScript tự xử lý, không gọi trùng
+      if (window.__IS_GITHUB_BRIDGE__) return;
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        var now = new Date();
+        google.script.run
+          .withSuccessHandler(function(bundle) {
+            if (!bundle) return;
+                                    if (bundle.OVERVIEW) {
+              var ov = bundle.OVERVIEW;
+              var elTotal = document.getElementById('ovTotal');
+              var elMonth = document.getElementById('ovMonth');
+              var elOT = document.getElementById('ovOT');
+              var elClients = document.getElementById('ovClients');
+              var elTop = document.getElementById('ovTopClients');
+              if (elTotal) elTotal.textContent = (ov.totalReports !== undefined ? ov.totalReports : (ov.total || '0'));
+              if (elMonth) elMonth.textContent = (ov.thisMonthReports !== undefined ? ov.thisMonthReports : (ov.month || '0'));
+              if (elOT) elOT.textContent = (ov.totalOTHours !== undefined ? ov.totalOTHours : (ov.otHours || '0'));
+              if (elClients) elClients.textContent = (ov.uniqueClients !== undefined ? ov.uniqueClients : (ov.clients || '0'));
+              if (ov.topClients && ov.topClients.length && elTop) {
+                elTop.innerHTML = '🏆 Top khách: ' + ov.topClients.map(function(c) {
+                  return '<b>' + c.name + '</b> ×' + c.count;
+                }).join(' • ');
               }
-              if (typeof fetchOTSchedule === 'function') {
-                fetchOTSchedule(true, false);
-              }
-            })
-            .getAllInitialData();
+            }
+
+
+            if (bundle.FAST_SESSION && typeof hydrateUIState === 'function') {
+              hydrateUIState(bundle.FAST_SESSION, bundle.FAST_SESSION.workingModes || []);
+            }
+            if (bundle.OT_DATA && typeof otState !== 'undefined') {
+              window.__OT_PRELOADED__ = true;
+              otState = bundle.OT_DATA;
+              if (typeof renderOTPreview === 'function') renderOTPreview();
+            }
+            if (typeof window.__preloadFinanceInBackground === 'function') {
+              window.__preloadFinanceInBackground();
+            }
+          })
+          .getWorkAndOTBundle(now.getFullYear(), now.getMonth() + 1, now.getDate() <= 15 ? '1' : '2');
+                          if (typeof loadOverviewStats === 'function') {
+          loadOverviewStats();
         }
-      }, 300);
+
+
+      }
     });
   </script>
 </body>
