@@ -5269,5 +5269,23 @@ function applyCompletionVisibility(install) {
 })();
 </script>
 
+    <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function(res) {
+              if (res && res.app && typeof hydrateUIState === 'function') {
+                hydrateUIState(res.app, res.workingModes || []);
+              }
+              if (typeof fetchOTSchedule === 'function') {
+                fetchOTSchedule(true, false);
+              }
+            })
+            .getAllInitialData();
+        }
+      }, 300);
+    });
+  </script>
 </body>
 </html>
