@@ -1345,13 +1345,19 @@ button {
           }
         }
 
-        // 3. DƯỚI CÙNG: Đổ bảng OT Report
+                // 3. DƯỚI CÙNG: Đổ bảng OT Report và mở khung kết quả ngay
         if (bundle.OT_DATA && typeof otState !== 'undefined') {
           window.__OT_PRELOADED__ = true;
           otState = bundle.OT_DATA;
           if (typeof renderOTPreview === 'function') renderOTPreview();
+          var otBox = document.getElementById('otResultBox');
+          if (otBox) otBox.classList.remove('hidden');
         }
 
+        // Điền 4 ô Tổng Quan giống hệt bên Google Apps Script
+        if (typeof loadOverviewStats === 'function') {
+          loadOverviewStats();
+        }
         if (bundle.NEEDS_SETUP) {
           var modal = document.getElementById('newUserSetupModal');
           if (modal) modal.style.display = 'flex';
@@ -1364,6 +1370,7 @@ button {
           }
         });
       })
+
       .getWorkAndOTBundle(
         new Date().getFullYear(),
         new Date().getMonth() + 1,
